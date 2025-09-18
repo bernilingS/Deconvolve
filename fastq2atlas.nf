@@ -3,7 +3,10 @@
 /*
  * Use echo to print 'Hello World!' to a file
  */
- process  gziptrim {
+ process  trim {
+
+    cpus 5
+    memory '10GB'
 
     publishDir 'results', mode: 'copy'
 
@@ -11,33 +14,24 @@
      val filename
 
     output:
-    path "${filename}_1_val_1.fq.gz"
-    path "${filename}_2_val_2.fq.gz"
+    tuple path ("${filename}_1_val_1.fq.gz"), path ("${filename}_2_val_2.fq.gz")
 
     script:
-    """
-    trim_galore -j 5 --gzip --paired   ${filename}_1.fq.gz ${filename}_2.fq.gz
-    """
- }
-
-  process  nogziptrim {
-
-    publishDir 'results', mode: 'copy'
-
-    input:
-     val filename
-
-    output:
-    path "${filename}_1_val_1.fq.gz"
-    path "${filename}_2_val_2.fq.gz"
-
-    script:
-    """
-    trim_galore -j 5 --gzip --paired   ${filename}_1.fq ${filename}_2.fq
-    """
+    workdir=params.workdir
+    if (params.gz ==1)
+        """
+        trim_galore -j 5 --gzip --paired   $workdir/${filename}_1.fq.gz $workdir/${filename}_2.fq.gz
+        """
+    else if (params.gz == 0)
+        """
+        trim_galore -j 5 --gzip --paired   $workdir/${filename}_1.fq $workdir/${filename}_2.fq
+        """
  }
 
  process fastq2past {
+
+    cpus 7
+    memory '15GB'
 
     publishDir 'results', mode: 'copy'
 
@@ -47,22 +41,23 @@
         val genome
         val chrom_sizes
         val regionsbed
-        path wuascht
-
+        tuple path(trim1),path(trim2)
+        
     output:
         path "${filename}.paste", emit: pastefile
         path "${filename}.bam", emit: bamfile
-        path "${filename}.bedGraph",emit: bedgraphfile
+        path "${filename}_CpG.bedGraph",emit: bedgraphfile
 
     script:
+    workdir = params.workdir
     """
-    bwameth.py --reference ${genome} ${filename}_1_val_1.fq.gz ${filename}_2_val_2.fq.gz > ${filename}.sam
+    bwameth.py --reference ${genome} ${trim1} ${trim2} > ${filename}.sam
     samtools sort -m 3G -@ 5 ${filename}.sam > ${filename}.bam
     MethylDackel extract -@ 5 ${genome} ${filename}.bam
-    perl getatleast10_bgfrombedgraph.pl  <(fgrep chr ${filename}_CpG.bedGraph)  | sort -k1,1 -k2,2n  > ${filename}_list
+    perl ${workdir}/getatleast10_bgfrombedgraph.pl  <(fgrep chr ${filename}_CpG.bedGraph)  | sort -k1,1 -k2,2n  > ${filename}_list
     bedGraphToBigWig ${filename}_list ${chrom_sizes}  ${filename}.bigwig
     bigWigAverageOverBed ${filename}.bigwig ${regionsbed} ${filename}.tab
-    echo ${filename}.tab > ${filename}_past; cat ${filename}.tab | perl -wlane '\$x="NA"; if(\$F[2]>=3){\$x=\$F[-1];}print "\$x";' >> ${filename}_past;
+    echo ${filename}.tab > ${filename}.paste; cat ${filename}.tab | perl -wlane '\$x="NA"; if(\$F[2]>=3){\$x=\$F[-1];}print "\$x";' >> ${filename}.paste;
     """
  }
 
@@ -75,29 +70,33 @@
         path inputfiles
         path tissues
         path firstcol
-
-
+        
     output:
         path "Examples.csv"
         path "Examples_deconv_output.csv"
         path "Examples_deconv.png"
     
     script:
+    deconvolve = params.deconvolveexecutable
+    
     """
     paste -d, $firstcol $inputfiles > Examples.csv
-    python deconvolve.py  --atlas_path ${tissues} Examples.csv
+    python $deconvolve  --atlas_path ${tissues} Examples.csv
     """
 
  }
 
  
- params.zscore="1"
- params.regions="Collected_uniq.bed"
- params.firstcol="0.paste"
- params.chromsizes = null 
- params.samples = null
- params.genome = null
- params.atlas = null
+params.gz="1"
+params.regions="$projectDir/Collected_uniq.bed"
+params.firstcol="$projectDir/0.paste"
+params.chromsizes = null 
+params.samples = null
+params.genome = null
+params.atlas = null
+params.workdir = projectDir
+params.deconvolveexecutable="$projectDir/deconvolve.py"
+
 
 workflow {
     
@@ -111,7 +110,7 @@ if( !params.chromsizes ) {
     exit 1, "ERROR: please provide a chromsizes file via --chromsizes <file>"
 }
 if( !params.atlas ) {
-    exit 1, "ERROR: please provide a methatlas  file via --atlas <file>"
+    exit 1, "ERROR: please provide location of methatlas deconvolve.py  file via --atlas <file>"
 }
 
 
@@ -122,9 +121,9 @@ if( !params.atlas ) {
                         .map { line -> line[0] }
 
     // trimming
-    gziptrim(samples_ch)
+    trim(samples_ch)
 
-    fastq2past(samples_ch,params.genome,params.chromsizes,params.regions,gziptrim.out)    
+    fastq2past(samples_ch,params.genome,params.chromsizes,params.regions,trim.out)    
 
     generateinputcsv(fastq2past.out.pastefile.collect(),params.atlas,params.firstcol)
 
