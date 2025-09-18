@@ -18,10 +18,10 @@ Most conveniently, you can use our conda yaml file to install most of the progra
 conda env create -f deconvolve.yaml
 
 conda activate Deconvolve
-and then download and install Methatlas, and be sure to put deconvolve.py into your path:
+and then download and install Methatlas, and be sure to put deconvolve.py into your path or add the path and executable to the nextflow parameters:
 
 Furthermore, You need a GRCh38 fasta file and a corresponding chrom sizes files
-WWe used GRCh38-p14 primary assembly from gencode:
+We used GRCh38-p14 primary assembly from gencode:
 https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_49/GRCh38.primary_assembly.genome.fa.gz
 and unzipped it (not sure whether this is necessary)
 
@@ -30,4 +30,4 @@ as described here:
 
 https://github.com/brentp/bwa-meth?tab=readme-ov-file
 # Usage
-nextflow
+nextflow fastq2atlas.nf --samples Samplefile.txt --genome /path /to/genome_with_bwaindex/fastafile --chromsizes /path/to/chromosomesizesfile --atlas /path/to/descritporfile [default /path/to/Methatlas_descriptor_Sep25.csv] --gz 0 [whether fastqs are gzipped, default 1 for .gz files]
