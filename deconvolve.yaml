@@ -1,0 +1,27 @@
+name: Deconvolve
+channels:
+  - conda-forge
+  - bioconda
+  - r
+dependencies:
+  - bedtools
+  - bwa
+  - bwameth
+  - cutadapt
+  - fastqc
+  - methyldackel
+  - nextflow
+  - perl
+  - python
+  - samtools
+  - trim-galore
+  - ucsc-bedgraphtobigwig
+  - ucsc-bigbedtobed
+  - ucsc-bigwigaverageoverbed
+  - ucsc-bigwigtobedgraph
+  - numpy
+  - pandas
+  - pyparsing
+  - matplotlib
+  - scipy
+
